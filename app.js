@@ -50,16 +50,41 @@ add('Dynamic programming','Longest increasing subsequence','Custom tails array',
 }
 function cost(x){
 let y=x.replace('*','')
-return '<b class="c '+(y==='1'?'a':y==='log n'?'b':y.includes('²')||y.includes('³')?'d':y.includes('log')?'e':'')+'">O('+y+')'+(x.endsWith('*')?'*':'')+'</b>'
+return '<b class="c '+(y==='1'?'a':y==='log n'?'b':y.includes('²')||y.includes('³')?'d':y==='n log n'?'e':y==='n'?'':'other')+'">O('+y+')'+(x.endsWith('*')?'*':'')+'</b>'
 }
 function render(){
-let subset=data.filter(x=>(!f||x.type===f)&&(!cat.value||cat.value===x.group)&&Object.values(x).join(' ').toLowerCase().includes(q.value.trim().toLowerCase()))
-document.getElementById('status').textContent=subset.length+' operations  ·  '+pick('CPython 3.13|V8 main · dense arrays|OpenJDK 21')
-rows.innerHTML=subset.map(x=>'<tr class=item><td><button aria-expanded=false>'+x.name+'</button></td><td><code>'+x.impl+'</code></td><td>'+x.action+'</td><td>'+cost(x.t)+'</td><td>'+cost(x.w)+'</td><td>'+cost(x.space)+'</td></tr><tr hidden class=detail><td colspan=6><div>'+x.group+' · '+x.action+'<p>'+x.note+'</p></div></td></tr>').join('')||'<tr><td colspan=6>No matches. Try another operation or category.</td></tr>'
+ const query=q.value.trim().toLowerCase()
+ const groups=new Map()
+ const aliases={'Breadth-first search':'bfs','Depth-first search':'dfs','Binary search tree':'bst','Binary heap':'priority queue','Hash map':'dictionary hashmap','Dynamic array':'lists arrays','Union-find':'disjoint set'}
+ let count=0,topics=0
+ for(const x of data){
+  if((f&&x.type!==f)||(cat.value&&cat.value!==x.group))continue
+  const search=[x.name,x.impl,x.action,x.group,x.note,aliases[x.name],...[x.t,x.w,x.space].map(v=>'O('+v.replace('*','')+')')].join(' ').toLowerCase()
+  if(!search.includes(query))continue
+  if(!groups.has(x.group))groups.set(x.group,new Map())
+  let group=groups.get(x.group)
+  if(!group.has(x.name)){group.set(x.name,{...x,lines:new Map()});topics++}
+  let lines=group.get(x.name).lines,key=x.t+'|'+x.w
+  if(!lines.has(key))lines.set(key,{...x,actions:[]})
+  lines.get(key).actions.push(x.action)
+  count++
+ }
+ document.getElementById('status').textContent=pick('CPython 3.13|V8 main · dense arrays|OpenJDK 21')+' · '+topics+' topic'+(topics===1?'':'s')+' · '+count+' operation'+(count===1?'':'s')
+ let out='<div class="heading"><span>Name & implementation</span><div class="line"><span>Operation</span><span>Typical time</span><span>Worst time</span></div><span>Space</span></div>'
+ for(const [title,group] of groups){
+  const storage=group.values().next().value.type===1
+  out+='<div class="category">'+title+'<span>'+(storage?'Space = total storage':'Space = extra memory')+'</span></div>'
+  for(const x of group.values()){
+   let lines=[...x.lines.values()].map(y=>'<div class="line"><span>'+y.actions.join(', ')+'</span><span>'+cost(y.t)+'</span><span>'+cost(y.w)+'</span></div>').join('')
+   out+='<button class="topic" aria-expanded="false"><div><strong>'+x.name+'</strong><code>'+x.impl+'</code></div><div>'+lines+'</div><div data-label="'+(storage?'Storage':'Extra space')+'">'+cost(x.space)+'</div></button><div hidden class="detail">'+x.note+'</div>'
+  }
+ }
+ rows.innerHTML=count?out:'<p>No matches. <button id="reset">Clear filters</button></p>'
 }
 rows.onclick=e=>{
-let tr=e.target.closest('.item')
-if(tr){let open=tr.classList.toggle('open');tr.nextElementSibling.hidden=!open;tr.querySelector('button').setAttribute('aria-expanded',open)}
+ if(e.target.id==='reset'){f=0;q.value=cat.value='';update();return}
+ let topic=e.target.closest('.topic')
+ if(topic){let detail=topic.nextElementSibling;detail.hidden=!detail.hidden;topic.setAttribute('aria-expanded',!detail.hidden)}
 }
 function update(){
 build()
